@@ -1,0 +1,1194 @@
+
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מנהל זמן פרויקטים</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Assistant', sans-serif;
+        }
+        .tab-active {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+            -webkit-animation-name: fadeIn;
+            -webkit-animation-duration: 0.4s;
+            animation-name: fadeIn;
+            animation-duration: 0.4s
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 10% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 500px;
+            border-radius: 0.5rem;
+             -webkit-animation-name: slideIn;
+            -webkit-animation-duration: 0.4s;
+            animation-name: slideIn;
+            animation-duration: 0.4s
+        }
+        .project-item.selected {
+            background-color: #eff6ff;
+            border-right-width: 4px;
+            border-color: #3b82f6;
+            font-weight: 600;
+        }
+        .picker-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+        .picker-item {
+            text-align: center;
+            padding: 8px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .picker-item:hover {
+            background-color: #eff6ff;
+        }
+        .picker-item.disabled {
+            color: #d1d5db;
+            cursor: not-allowed;
+        }
+        .picker-item.day-name {
+            font-weight: 600;
+        }
+        .picker-item.selected {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .summary-row.active {
+            background-color: #f3f4f6;
+        }
+        .detail-row {
+            display: none;
+        }
+        .summary-row.active + .detail-row {
+            display: table-row;
+        }
+        .accordion-arrow {
+            transition: transform 0.3s ease;
+        }
+        .summary-row.active .accordion-arrow {
+            transform: rotate(180deg);
+        }
+        select.placeholder-red option:first-child {
+            color: red;
+        }
+        .time-picker-column {
+            height: 150px;
+            overflow-y: scroll;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.25rem;
+        }
+        .time-picker-item {
+            padding: 4px 8px;
+            cursor: pointer;
+        }
+        .time-picker-item:hover {
+            background-color: #eff6ff;
+        }
+        .time-picker-item.selected {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        @-webkit-keyframes slideIn {
+            from {top: -300px; opacity: 0} 
+            to {top: 0; opacity: 1}
+        }
+        @keyframes slideIn {
+            from {margin-top: -5%; opacity: 0} 
+            to {margin-top: 10%; opacity: 1}
+        }
+        @-webkit-keyframes fadeIn {
+            from {opacity: 0} 
+            to {opacity: 1}
+        }
+        @keyframes fadeIn {
+            from {opacity: 0} 
+            to {opacity: 1}
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-900">מנהל זמן פרויקטים</h1>
+            <p class="text-gray-600 mt-2">עקוב אחר הזמן המושקע בפרויקטים ובמשימות שלך בקלות.</p>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <div class="mb-6 border-b border-gray-200">
+            <nav class="flex -mb-px space-x-4 space-x-reverse" aria-label="Tabs">
+                <button id="tab-timer" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm tab-active">טיימר וניהול</button>
+                <button id="tab-reports" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">דוחות</button>
+            </nav>
+        </div>
+
+        <!-- Main Content Area -->
+        <main>
+            <!-- Timer & Projects View -->
+            <div id="view-timer" class="space-y-8">
+                <!-- Compact Timer Card -->
+                <div class="bg-white p-4 sm:p-6 rounded-lg shadow-sm border border-gray-200">
+                     <div class="flex flex-col md:flex-row gap-4 items-center justify-end w-full">
+                        <div class="w-full flex-grow grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="project-select" class="block text-sm font-medium text-gray-700 mb-1">פרויקט</label>
+                                <select id="project-select" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"></select>
+                            </div>
+                            <div>
+                                <label for="task-select" class="block text-sm font-medium text-gray-700 mb-1">משימה</label>
+                                <select id="task-select" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"></select>
+                            </div>
+                        </div>
+                        <div class="flex-shrink-0 text-center md:text-right mt-4 md:mt-0">
+                            <div id="timer-display" class="text-5xl font-bold tracking-wider text-gray-800 mb-2">00:00:00</div>
+                            <div class="flex justify-center items-center gap-2">
+                                <button id="start-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition-colors text-sm">התחל</button>
+                                <button id="stop-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg transition-colors text-sm" disabled>סיום</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Projects Management (Two-Panel Layout) -->
+                    <div class="lg:col-span-2 bg-white rounded-lg shadow-sm border border-gray-200">
+                        <div class="p-6 border-b">
+                            <div class="flex justify-between items-center">
+                                <h2 class="text-2xl font-semibold">ניהול פרויקטים ומשימות</h2>
+                                <button id="add-project-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition-colors">הוסף פרויקט</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3">
+                            <!-- Projects List (Right Panel) -->
+                            <div id="projects-management-list" class="md:col-span-1 border-l border-gray-200 max-h-96 overflow-y-auto">
+                                <!-- Project items will be rendered here -->
+                            </div>
+                            <!-- Tasks View (Left Panel) -->
+                            <div id="tasks-management-view" class="md:col-span-2 p-6">
+                                <!-- Tasks for selected project will be rendered here -->
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Manual Entry Card -->
+                    <div class="lg:col-span-1 bg-white p-6 rounded-lg shadow-sm border border-gray-200 h-fit">
+                        <h2 class="text-2xl font-semibold mb-2">הוספה ידנית</h2>
+                        <p class="text-gray-600 mb-4">שכחת להפעיל טיימר? הוסף רישום כאן.</p>
+                        <button id="open-manual-entry-modal" class="bg-gray-200 hover:bg-gray-300 w-full text-gray-800 font-bold py-2 px-6 rounded-lg transition-colors">הוסף רישום ידני</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reports View -->
+            <div id="view-reports" class="hidden space-y-8">
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-semibold">סיכום לפי פרויקט ומשימה</h2>
+                        <button id="show-all-btn" class="hidden bg-blue-100 text-blue-800 font-bold py-2 px-4 rounded-lg transition-colors">הצג הכל</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">פרויקט</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">משימה</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">זמן כולל (HH:MM:SS)</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">פעולות</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summary-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                     <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-2xl font-semibold">יומן זמנים מפורט</h2>
+                        <button id="export-csv-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition-colors">ייצא ל-CSV</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">פרויקט</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">משימה</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">זמן התחלה</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">זמן סיום</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">משך זמן (HH:MM:SS)</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">פעולות</th>
+                                </tr>
+                            </thead>
+                            <tbody id="log-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Generic Modals -->
+    <div id="form-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="form-modal-title" class="text-xl font-semibold mb-4"></h3>
+            <form id="form-modal-form" class="space-y-4">
+                <div>
+                    <label id="form-modal-label" for="form-modal-input" class="block text-sm font-medium text-gray-700"></label>
+                    <input type="text" id="form-modal-input" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" id="form-modal-cancel" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded">ביטול</button>
+                    <button type="submit" id="form-modal-submit" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded">שמור</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="modal">
+        <div class="modal-content">
+            <h3 class="text-xl font-semibold mb-4">אישור פעולה</h3>
+            <p id="confirm-modal-text"></p>
+            <div class="flex justify-end gap-3 pt-4 mt-4">
+                <button type="button" id="confirm-modal-cancel" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded">ביטול</button>
+                <button type="button" id="confirm-modal-confirm" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded">אשר</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="manual-entry-modal" class="modal">
+        <div class="modal-content">
+            <h3 class="text-xl font-semibold mb-4">הוספת רישום זמן ידני</h3>
+            <form id="manual-entry-form" class="space-y-4">
+                <div>
+                    <label for="manual-project-select" class="block text-sm font-medium text-gray-700">פרויקט</label>
+                    <select id="manual-project-select" class="mt-1 block w-full p-2 border border-gray-300 rounded-md" required></select>
+                </div>
+                <div>
+                    <label for="manual-task-select" class="block text-sm font-medium text-gray-700">משימה</label>
+                    <select id="manual-task-select" class="mt-1 block w-full p-2 border border-gray-300 rounded-md"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">זמן התחלה</label>
+                    <button type="button" id="manual-start-time-btn" class="w-full text-right p-2 border border-gray-300 rounded-md">-- בחר זמן --</button>
+                    <input type="hidden" id="manual-start-time">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">זמן סיום</label>
+                    <button type="button" id="manual-end-time-btn" class="w-full text-right p-2 border border-gray-300 rounded-md">-- בחר זמן --</button>
+                    <input type="hidden" id="manual-end-time">
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" id="cancel-manual-entry" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded">ביטול</button>
+                    <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded">שמור רישום</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- DateTime Picker Modal -->
+    <div id="date-time-picker-modal" class="modal">
+        <div class="modal-content !max-w-lg">
+            <div id="picker-view-container"></div>
+        </div>
+    </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- STATE MANAGEMENT ---
+    let projects = JSON.parse(localStorage.getItem('timeTrackerProjects')) || [];
+    let entries = JSON.parse(localStorage.getItem('timeTrackerEntries')) || [];
+    
+    let timerInterval = null;
+    let startTime = null;
+    let elapsedTime = 0;
+    let actionToConfirm = null;
+    let selectedProjectIdForManagement = projects.length > 0 ? projects[0].id : null;
+    let hiddenTaskKeys = [];
+
+    // --- DATEPICKER STATE ---
+    let activePickerTarget = null; // 'start' or 'end'
+    let pickerDate = new Date();
+
+    // --- DOM ELEMENTS ---
+    const views = {
+        timer: document.getElementById('view-timer'),
+        reports: document.getElementById('view-reports'),
+    };
+    const tabs = {
+        timer: document.getElementById('tab-timer'),
+        reports: document.getElementById('tab-reports'),
+    };
+    const timerDisplay = document.getElementById('timer-display');
+    const startBtn = document.getElementById('start-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const projectSelect = document.getElementById('project-select');
+    const taskSelect = document.getElementById('task-select');
+    const projectsManagementList = document.getElementById('projects-management-list');
+    const tasksManagementView = document.getElementById('tasks-management-view');
+    const logTableBody = document.getElementById('log-table-body');
+    const summaryTableBody = document.getElementById('summary-table-body');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    const showAllBtn = document.getElementById('show-all-btn');
+    
+    // Generic Modals
+    const formModal = document.getElementById('form-modal');
+    const formModalTitle = document.getElementById('form-modal-title');
+    const formModalLabel = document.getElementById('form-modal-label');
+    const formModalInput = document.getElementById('form-modal-input');
+    const formModalForm = document.getElementById('form-modal-form');
+    const formModalCancel = document.getElementById('form-modal-cancel');
+    const confirmModal = document.getElementById('confirm-modal');
+    const confirmModalText = document.getElementById('confirm-modal-text');
+    const confirmModalConfirm = document.getElementById('confirm-modal-confirm');
+    const confirmModalCancel = document.getElementById('confirm-modal-cancel');
+
+    // Add Project Button
+    const addProjectBtn = document.getElementById('add-project-btn');
+
+    // Manual Entry Modal Elements
+    const manualEntryModal = document.getElementById('manual-entry-modal');
+    const openManualEntryModalBtn = document.getElementById('open-manual-entry-modal');
+    const cancelManualEntryBtn = document.getElementById('cancel-manual-entry');
+    const manualEntryForm = document.getElementById('manual-entry-form');
+    const manualProjectSelect = document.getElementById('manual-project-select');
+    const manualTaskSelect = document.getElementById('manual-task-select');
+    const manualStartTimeBtn = document.getElementById('manual-start-time-btn');
+    const manualEndTimeBtn = document.getElementById('manual-end-time-btn');
+    const manualStartTimeInput = document.getElementById('manual-start-time');
+    const manualEndTimeInput = document.getElementById('manual-end-time');
+
+    // DateTime Picker Modal Elements
+    const dateTimePickerModal = document.getElementById('date-time-picker-modal');
+    const pickerViewContainer = document.getElementById('picker-view-container');
+
+    // --- HELPER FUNCTIONS ---
+    const saveState = () => {
+        localStorage.setItem('timeTrackerProjects', JSON.stringify(projects));
+        localStorage.setItem('timeTrackerEntries', JSON.stringify(entries));
+    };
+
+    const formatDuration = (ms) => {
+        if (ms < 0) ms = 0;
+        const totalSeconds = Math.floor(ms / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    };
+    
+    const formatDateTime = (isoString) => {
+        if (!isoString) return 'N/A';
+        const date = new Date(isoString);
+        return date.toLocaleString('he-IL', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit'
+        });
+    };
+    
+    const closeModal = (modal) => {
+        modal.style.display = 'none';
+    };
+
+    // --- NAVIGATION ---
+    const switchView = (viewName) => {
+        Object.values(views).forEach(view => view.classList.add('hidden'));
+        Object.values(tabs).forEach(tab => tab.classList.remove('tab-active'));
+        views[viewName].classList.remove('hidden');
+        tabs[viewName].classList.add('tab-active');
+        
+        if (viewName === 'timer') {
+            renderManagementView();
+            populateProjectSelects();
+        }
+        if (viewName === 'reports') {
+            renderReportsPage();
+        }
+    };
+
+    Object.keys(tabs).forEach(key => {
+        tabs[key].addEventListener('click', () => switchView(key));
+    });
+
+    // --- PROJECT & TASK MANAGEMENT (TWO-PANEL) ---
+    const renderManagementView = () => {
+        if (projects.length > 0 && !projects.find(p => p.id === selectedProjectIdForManagement)) {
+            selectedProjectIdForManagement = projects[0].id;
+        } else if (projects.length === 0) {
+            selectedProjectIdForManagement = null;
+        }
+        renderProjectList();
+        renderTaskView();
+    };
+
+    const renderProjectList = () => {
+        projectsManagementList.innerHTML = '';
+        if (projects.length === 0) {
+            projectsManagementList.innerHTML = `<p class="text-gray-500 text-center p-4">אין פרויקטים להצגה.</p>`;
+            return;
+        }
+        projects.forEach(project => {
+            const item = document.createElement('div');
+            item.className = `project-item group p-4 cursor-pointer border-b border-gray-200 hover:bg-gray-100 transition-colors`;
+            if (project.id === selectedProjectIdForManagement) {
+                item.classList.add('selected');
+            }
+            item.dataset.id = project.id;
+            item.innerHTML = `
+                <div class="flex justify-between items-center w-full">
+                    <span>${project.name}</span>
+                    <div class="flex gap-2 invisible group-hover:visible transition-opacity">
+                        <button class="edit-project-btn text-blue-500 hover:text-blue-700 text-sm" data-id="${project.id}">ערוך</button>
+                        <button class="delete-project-btn text-red-500 hover:text-red-700 text-sm" data-id="${project.id}">מחק</button>
+                    </div>
+                </div>
+            `;
+            projectsManagementList.appendChild(item);
+        });
+    };
+
+    const renderTaskView = () => {
+        tasksManagementView.innerHTML = '';
+        if (!selectedProjectIdForManagement) {
+            tasksManagementView.innerHTML = `<p class="text-gray-500 text-center p-8">בחר פרויקט מהרשימה כדי לנהל את המשימות שלו.</p>`;
+            return;
+        }
+
+        const project = projects.find(p => p.id === selectedProjectIdForManagement);
+        if (!project) return;
+
+        tasksManagementView.innerHTML = `
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold">משימות עבור: <span class="text-blue-600">${project.name}</span></h3>
+            </div>
+            <ul class="space-y-2 mb-4 max-h-60 overflow-y-auto pr-2">
+                ${project.tasks.length > 0 ? project.tasks.map(task => `
+                    <li class="group flex justify-between items-center p-2 rounded-md hover:bg-gray-50">
+                        <span>${task.name}</span>
+                        <div class="flex gap-2 invisible group-hover:visible transition-opacity">
+                            <button class="edit-task-btn text-sm text-blue-500 hover:text-blue-700" data-task-id="${task.id}">ערוך</button>
+                            <button class="delete-task-btn text-sm text-red-500 hover:text-red-700" data-task-id="${task.id}">מחק</button>
+                        </div>
+                    </li>
+                `).join('') : '<li class="text-gray-500">אין משימות בפרויקט זה.</li>'}
+            </ul>
+            <button class="show-add-task-form-btn bg-green-100 text-green-800 text-sm py-1 px-3 rounded hover:bg-green-200">+ הוסף משימה</button>
+            <div class="add-task-form hidden mt-2 p-2 bg-white border rounded">
+                <input type="text" placeholder="שם משימה חדשה" class="add-task-input p-1 border rounded w-full mb-2">
+                <div class="flex justify-end gap-2">
+                    <button class="cancel-add-task-btn text-sm text-gray-600 hover:text-gray-800">ביטול</button>
+                    <button class="add-task-btn bg-green-500 text-white text-sm py-1 px-2 rounded hover:bg-green-600">שמור</button>
+                </div>
+            </div>
+        `;
+    };
+
+    const openFormModal = (config) => {
+        formModalTitle.textContent = config.title;
+        formModalLabel.textContent = config.label;
+        formModalInput.value = config.value || '';
+        formModalForm.onsubmit = (e) => {
+            e.preventDefault();
+            const newValue = formModalInput.value.trim();
+            if (newValue) {
+                config.onSubmit(newValue);
+                closeModal(formModal);
+            }
+        };
+        formModal.style.display = 'block';
+        formModalInput.focus();
+    };
+
+    const openConfirmModal = (text, onConfirm) => {
+        confirmModalText.textContent = text;
+        actionToConfirm = onConfirm;
+        confirmModal.style.display = 'block';
+    };
+
+    addProjectBtn.addEventListener('click', () => {
+        openFormModal({
+            title: 'הוספת פרויקט חדש',
+            label: 'שם הפרויקט',
+            onSubmit: (name) => {
+                const newProject = { id: Date.now(), name: name, tasks: [] };
+                projects.push(newProject);
+                selectedProjectIdForManagement = newProject.id;
+                saveState();
+                renderManagementView();
+                populateProjectSelects();
+            }
+        });
+    });
+
+    projectsManagementList.addEventListener('click', e => {
+        const target = e.target;
+        const projectId = Number(target.closest('[data-id]')?.dataset.id);
+
+        if (target.classList.contains('edit-project-btn')) {
+            e.stopPropagation();
+            const project = projects.find(p => p.id === projectId);
+            openFormModal({
+                title: 'עריכת שם פרויקט',
+                label: 'שם פרויקט חדש',
+                value: project.name,
+                onSubmit: (newName) => {
+                    project.name = newName;
+                    saveState();
+                    renderManagementView();
+                    populateProjectSelects();
+                }
+            });
+        } else if (target.classList.contains('delete-project-btn')) {
+            e.stopPropagation();
+            const project = projects.find(p => p.id === projectId);
+            openConfirmModal(`האם אתה בטוח שברצונך למחוק את הפרויקט "${project.name}" וכל המשימות והזמנים המשויכים אליו?`, () => {
+                projects = projects.filter(p => p.id !== projectId);
+                entries = entries.filter(entry => entry.projectId !== projectId);
+                saveState();
+                renderManagementView();
+                populateProjectSelects();
+            });
+        } else if (target.closest('.project-item')) {
+            selectedProjectIdForManagement = Number(target.closest('.project-item').dataset.id);
+            renderManagementView();
+        }
+    });
+
+    tasksManagementView.addEventListener('click', e => {
+        const target = e.target;
+        const projectId = selectedProjectIdForManagement;
+        const taskId = Number(target.dataset.taskId);
+
+        if (target.classList.contains('show-add-task-form-btn')) {
+            const form = target.nextElementSibling;
+            form.classList.remove('hidden');
+            target.classList.add('hidden');
+            form.querySelector('input').focus();
+        }
+
+        if (target.classList.contains('cancel-add-task-btn')) {
+            const form = target.closest('.add-task-form');
+            form.classList.add('hidden');
+            form.previousElementSibling.classList.remove('hidden');
+            form.querySelector('input').value = '';
+        }
+
+        if (target.classList.contains('add-task-btn')) {
+            const input = target.closest('.add-task-form').querySelector('.add-task-input');
+            const taskName = input.value.trim();
+            if (taskName) {
+                const project = projects.find(p => p.id === projectId);
+                project.tasks.push({ id: Date.now(), name: taskName });
+                saveState();
+                renderTaskView();
+                populateProjectSelects();
+            }
+        }
+        if (target.classList.contains('edit-task-btn')) {
+            const project = projects.find(p => p.id === projectId);
+            const task = project.tasks.find(t => t.id === taskId);
+            openFormModal({
+                title: 'עריכת שם משימה',
+                label: 'שם משימה חדש',
+                value: task.name,
+                onSubmit: (newName) => {
+                    task.name = newName;
+                    saveState();
+                    renderTaskView();
+                }
+            });
+        }
+        if (target.classList.contains('delete-task-btn')) {
+            const project = projects.find(p => p.id === projectId);
+            const task = project.tasks.find(t => t.id === taskId);
+            openConfirmModal(`האם אתה בטוח שברצונך למחוק את המשימה "${task.name}" וכל הזמנים המשויכים אליה?`, () => {
+                project.tasks = project.tasks.filter(t => t.id !== taskId);
+                entries = entries.filter(entry => entry.taskId !== taskId);
+                saveState();
+                renderTaskView();
+            });
+        }
+    });
+
+    // --- TIMER LOGIC ---
+    const populateProjectSelects = () => {
+        const selects = [projectSelect, manualProjectSelect];
+        const lastSelectedProject = projectSelect.value;
+        selects.forEach(select => {
+            select.innerHTML = '<option value="">-- בחר פרויקט --</option>';
+            projects.forEach(p => {
+                select.innerHTML += `<option value="${p.id}">${p.name}</option>`;
+            });
+        });
+        if (lastSelectedProject) {
+            projectSelect.value = lastSelectedProject;
+        }
+        populateTaskSelects();
+    };
+
+    const populateTaskSelects = () => {
+        const projectId = Number(projectSelect.value);
+        const lastSelectedTask = taskSelect.value;
+        taskSelect.innerHTML = '';
+        taskSelect.classList.remove('placeholder-red');
+
+        if (projectId) {
+            const project = projects.find(p => p.id === projectId);
+            if (project && project.tasks.length > 0) {
+                taskSelect.innerHTML = '<option value="">יש לבחור משימה</option>';
+                taskSelect.classList.add('placeholder-red');
+                project.tasks.forEach(t => {
+                    taskSelect.innerHTML += `<option value="${t.id}">${t.name}</option>`;
+                });
+            } else {
+                 taskSelect.innerHTML = '<option value="">-- אין משימות --</option>';
+            }
+        } else {
+             taskSelect.innerHTML = '<option value="">-- בחר פרויקט --</option>';
+        }
+        if (lastSelectedTask) {
+            taskSelect.value = lastSelectedTask;
+        }
+    };
+    
+    projectSelect.addEventListener('change', populateTaskSelects);
+
+    const updateTimer = () => {
+        const now = Date.now();
+        const currentElapsedTime = now - startTime.getTime();
+        timerDisplay.textContent = formatDuration(elapsedTime + currentElapsedTime);
+    };
+
+    startBtn.addEventListener('click', () => {
+        const projectId = projectSelect.value;
+        if (!projectId) {
+            alert('יש לבחור פרויקט לפני התחלת הטיימר.');
+            return;
+        }
+
+        const project = projects.find(p => p.id === Number(projectId));
+        if (project && project.tasks.length > 0 && !taskSelect.value) {
+            alert('לפרויקט זה יש משימות, יש לבחור משימה לפני הפעלת הטיימר.');
+            return;
+        }
+        
+        if (timerInterval) return;
+
+        startTime = new Date();
+        elapsedTime = 0;
+        timerInterval = setInterval(updateTimer, 1000);
+
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        projectSelect.disabled = true;
+        taskSelect.disabled = true;
+    });
+
+    stopBtn.addEventListener('click', () => {
+        const lastProjectId = projectSelect.value;
+        const lastTaskId = taskSelect.value;
+        
+        clearInterval(timerInterval);
+        elapsedTime += Date.now() - startTime.getTime();
+
+        const duration = Math.floor(elapsedTime / 1000) * 1000;
+        const endTime = new Date(startTime.getTime() + duration);
+
+        entries.push({
+            id: Date.now(),
+            projectId: Number(lastProjectId),
+            taskId: lastTaskId ? Number(lastTaskId) : null,
+            startTime: startTime.toISOString(),
+            endTime: endTime.toISOString(),
+            duration: duration,
+        });
+        saveState();
+
+        timerInterval = null;
+        startTime = null;
+        elapsedTime = 0;
+        timerDisplay.textContent = '00:00:00';
+
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        projectSelect.disabled = false;
+        taskSelect.disabled = false;
+
+        projectSelect.value = lastProjectId;
+        populateTaskSelects();
+        setTimeout(() => { taskSelect.value = lastTaskId; }, 0);
+        
+        alert('הזמן נשמר בהצלחה!');
+    });
+    
+    // --- DATETIME PICKER LOGIC ---
+    const showPicker = (target) => {
+        activePickerTarget = target;
+        const existingDate = (target === 'start' ? manualStartTimeInput.value : manualEndTimeInput.value);
+        pickerDate = existingDate ? new Date(existingDate) : new Date();
+        renderDateTimePicker();
+        dateTimePickerModal.style.display = 'block';
+    };
+
+    const renderDateTimePicker = () => {
+        const monthNames = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+        const dayNames = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+        const year = pickerDate.getFullYear();
+        const month = pickerDate.getMonth();
+        const day = pickerDate.getDate();
+        const hour = pickerDate.getHours();
+        const minute = pickerDate.getMinutes();
+
+        let firstDay = new Date(year, month, 1).getDay();
+        let daysInMonth = 32 - new Date(year, month, 32).getDate();
+
+        let calendarHtml = `
+            <div class="flex justify-between items-center mb-2">
+                <button id="prev-month" class="px-2 py-1 rounded hover:bg-gray-200">&lt;</button>
+                <h4 class="font-semibold">${monthNames[month]} ${year}</h4>
+                <button id="next-month" class="px-2 py-1 rounded hover:bg-gray-200">&gt;</button>
+            </div>
+            <div class="picker-grid">
+                ${dayNames.map(d => `<div class="picker-item day-name">${d}</div>`).join('')}
+        `;
+
+        for (let i = 0; i < firstDay; i++) {
+            calendarHtml += `<div class="picker-item disabled"></div>`;
+        }
+        for (let i = 1; i <= daysInMonth; i++) {
+            calendarHtml += `<div class="picker-item day ${i === day ? 'selected' : ''}" data-day="${i}">${i}</div>`;
+        }
+        calendarHtml += `</div>`;
+
+        let hoursHtml = '';
+        for (let i = 0; i < 24; i++) {
+            hoursHtml += `<div class="time-picker-item ${i === hour ? 'selected' : ''}" data-hour="${i}">${String(i).padStart(2, '0')}</div>`;
+        }
+
+        let minutesHtml = '';
+        for (let i = 0; i < 60; i++) {
+            minutesHtml += `<div class="time-picker-item ${i === minute ? 'selected' : ''}" data-minute="${i}">${String(i).padStart(2, '0')}</div>`;
+        }
+
+        pickerViewContainer.innerHTML = `
+            <div class="flex gap-4">
+                <div class="w-3/5">${calendarHtml}</div>
+                <div class="w-2/5 flex gap-2">
+                    <div class="time-picker-column flex-1">${hoursHtml}</div>
+                    <div class="time-picker-column flex-1">${minutesHtml}</div>
+                </div>
+            </div>
+            <div class="flex justify-end mt-4">
+                 <button type="button" id="picker-cancel" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded">ביטול</button>
+                <button type="button" id="picker-confirm" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded mr-2">אישור</button>
+            </div>
+        `;
+
+        // Scroll to selected time
+        const hourEl = pickerViewContainer.querySelector(`.time-picker-item[data-hour="${hour}"]`);
+        if (hourEl) hourEl.parentElement.scrollTop = hourEl.offsetTop - 50;
+        const minuteEl = pickerViewContainer.querySelector(`.time-picker-item[data-minute="${minute}"]`);
+        if (minuteEl) minuteEl.parentElement.scrollTop = minuteEl.offsetTop - 50;
+    };
+
+    pickerViewContainer.addEventListener('click', e => {
+        const target = e.target;
+        if (target.id === 'prev-month') {
+            pickerDate.setMonth(pickerDate.getMonth() - 1);
+            renderDateTimePicker();
+        }
+        if (target.id === 'next-month') {
+            pickerDate.setMonth(pickerDate.getMonth() + 1);
+            renderDateTimePicker();
+        }
+        if (target.classList.contains('day')) {
+            pickerDate.setDate(target.dataset.day);
+            renderDateTimePicker();
+        }
+        if (target.classList.contains('hour')) {
+            pickerDate.setHours(target.dataset.hour);
+            renderDateTimePicker();
+        }
+        if (target.classList.contains('minute')) {
+            pickerDate.setMinutes(target.dataset.minute);
+            renderDateTimePicker();
+        }
+        if (target.id === 'picker-confirm') {
+            pickerDate.setSeconds(0, 0);
+            const targetInput = activePickerTarget === 'start' ? manualStartTimeInput : manualEndTimeInput;
+            const targetButton = activePickerTarget === 'start' ? manualStartTimeBtn : manualEndTimeBtn;
+            targetInput.value = pickerDate.toISOString();
+            targetButton.textContent = formatDateTime(pickerDate.toISOString());
+            closeModal(dateTimePickerModal);
+        }
+        if (target.id === 'picker-cancel') {
+             closeModal(dateTimePickerModal);
+        }
+    });
+
+    manualStartTimeBtn.addEventListener('click', () => showPicker('start'));
+    manualEndTimeBtn.addEventListener('click', () => showPicker('end'));
+
+
+    // --- MODAL HANDLING ---
+    openManualEntryModalBtn.addEventListener('click', () => {
+        const now = new Date();
+        now.setSeconds(0, 0);
+        const nowISO = now.toISOString();
+
+        manualEntryForm.reset();
+        manualStartTimeBtn.textContent = formatDateTime(nowISO);
+        manualEndTimeBtn.textContent = formatDateTime(nowISO);
+        manualStartTimeInput.value = nowISO;
+        manualEndTimeInput.value = nowISO;
+        populateProjectSelects();
+        manualTaskSelect.innerHTML = '<option value="">-- בחר פרויקט תחילה --</option>';
+        manualTaskSelect.required = false;
+        manualTaskSelect.disabled = true;
+        manualEntryModal.style.display = 'block';
+    });
+    
+    cancelManualEntryBtn.addEventListener('click', () => closeModal(manualEntryModal));
+    formModalCancel.addEventListener('click', () => closeModal(formModal));
+    confirmModalCancel.addEventListener('click', () => {
+        actionToConfirm = null;
+        closeModal(confirmModal);
+    });
+
+    confirmModalConfirm.addEventListener('click', () => {
+        if (typeof actionToConfirm === 'function') {
+            actionToConfirm();
+        }
+        actionToConfirm = null;
+        closeModal(confirmModal);
+    });
+    
+    window.addEventListener('click', (event) => {
+        if (event.target.classList.contains('modal')) {
+            closeModal(event.target);
+        }
+    });
+
+    manualProjectSelect.addEventListener('change', () => {
+        const projectId = Number(manualProjectSelect.value);
+        manualTaskSelect.innerHTML = '';
+        manualTaskSelect.classList.remove('placeholder-red');
+        if (projectId) {
+            const project = projects.find(p => p.id === projectId);
+            if (project && project.tasks.length > 0) {
+                manualTaskSelect.innerHTML = '<option value="">יש לבחור משימה</option>';
+                manualTaskSelect.classList.add('placeholder-red');
+                project.tasks.forEach(t => {
+                    manualTaskSelect.innerHTML += `<option value="${t.id}">${t.name}</option>`;
+                });
+                manualTaskSelect.required = true;
+                manualTaskSelect.disabled = false;
+            } else {
+                manualTaskSelect.innerHTML = '<option value="">-- אין משימות --</option>';
+                manualTaskSelect.required = false;
+                manualTaskSelect.disabled = true;
+            }
+        } else {
+            manualTaskSelect.innerHTML = '<option value="">-- בחר פרויקט תחילה --</option>';
+            manualTaskSelect.required = false;
+            manualTaskSelect.disabled = true;
+        }
+    });
+
+    const saveManualEntry = (entryData) => {
+        entries.push(entryData);
+        saveState();
+        alert('הרישום הידני נשמר בהצלחה!');
+        closeModal(manualEntryModal);
+    };
+
+    manualEntryForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const projectId = Number(manualProjectSelect.value);
+        const project = projects.find(p => p.id === projectId);
+        const taskId = Number(manualTaskSelect.value);
+        
+        if (project && project.tasks.length > 0 && !taskId) {
+            alert('לפרויקט זה יש משימות, יש לבחור משימה.');
+            return;
+        }
+
+        const startTime = manualStartTimeInput.value;
+        const endTime = manualEndTimeInput.value;
+
+        if (!projectId || !startTime || !endTime) {
+            alert('יש למלא את כל השדות הנדרשים.');
+            return;
+        }
+
+        const startDate = new Date(startTime);
+        const endDate = new Date(endTime);
+
+        if (endDate <= startDate) {
+            alert('זמן הסיום חייב להיות אחרי זמן ההתחלה.');
+            return;
+        }
+
+        const duration = endDate.getTime() - startDate.getTime();
+        const hours = duration / (1000 * 60 * 60);
+
+        const newEntry = {
+            id: Date.now(),
+            projectId,
+            taskId: taskId || null,
+            startTime: startDate.toISOString(),
+            endTime: endDate.toISOString(),
+            duration,
+        };
+
+        if (hours > 8) {
+            openConfirmModal(`משך הזמן שהוזן (${Math.round(hours)} שעות) חורג מ-8 שעות. האם אתה בטוח שברצונך לשמור?`, () => {
+                saveManualEntry(newEntry);
+            });
+        } else {
+            saveManualEntry(newEntry);
+        }
+    });
+
+
+    // --- REPORTS LOGIC ---
+    const renderReportsPage = () => {
+        renderDetailedLog();
+        renderSummaryTable();
+        showAllBtn.classList.toggle('hidden', hiddenTaskKeys.length === 0);
+    };
+
+    const renderDetailedLog = () => {
+        const visibleEntries = entries.filter(entry => !hiddenTaskKeys.includes(`${entry.projectId}-${entry.taskId || 'null'}`));
+
+        logTableBody.innerHTML = '';
+        if (visibleEntries.length === 0) {
+            logTableBody.innerHTML = `<tr><td colspan="6" class="text-center text-gray-500 py-4">אין רישומי זמן להצגה.</td></tr>`;
+            return;
+        }
+        [...visibleEntries].reverse().forEach(entry => {
+            const project = projects.find(p => p.id === entry.projectId);
+            const task = entry.taskId ? project?.tasks.find(t => t.id === entry.taskId) : null;
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="px-6 py-4 whitespace-nowrap">${project?.name || 'פרויקט שנמחק'}</td>
+                <td class="px-6 py-4 whitespace-nowrap">${task?.name || (entry.taskId ? 'משימה שנמחקה' : '—')}</td>
+                <td class="px-6 py-4 whitespace-nowrap">${formatDateTime(entry.startTime)}</td>
+                <td class="px-6 py-4 whitespace-nowrap">${formatDateTime(entry.endTime)}</td>
+                <td class="px-6 py-4 whitespace-nowrap font-mono text-sm">${formatDuration(entry.duration)}</td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <button class="delete-entry-btn text-red-500 hover:text-red-700" data-id="${entry.id}">מחק</button>
+                </td>
+            `;
+            logTableBody.appendChild(row);
+        });
+    };
+
+    logTableBody.addEventListener('click', e => {
+        if (e.target.classList.contains('delete-entry-btn')) {
+            const entryId = Number(e.target.dataset.id);
+            openConfirmModal('האם אתה בטוח שברצונך למחוק את רישום הזמן הזה?', () => {
+                entries = entries.filter(entry => entry.id !== entryId);
+                saveState();
+                renderReportsPage();
+            });
+        }
+    });
+
+    const renderSummaryTable = () => {
+        summaryTableBody.innerHTML = '';
+        if (entries.length === 0) {
+            summaryTableBody.innerHTML = `<tr><td colspan="4" class="text-center text-gray-500 py-4">אין נתונים לסיכום.</td></tr>`;
+            return;
+        }
+        
+        const summary = {};
+        
+        entries.forEach(entry => {
+            const key = `${entry.projectId}-${entry.taskId || 'null'}`;
+            if (!summary[key]) {
+                const project = projects.find(p => p.id === entry.projectId);
+                const task = entry.taskId ? project?.tasks.find(t => t.id === entry.taskId) : null;
+                summary[key] = {
+                    projectId: entry.projectId,
+                    taskId: entry.taskId || null,
+                    projectName: project?.name || 'פרויקט שנמחק',
+                    taskName: task?.name || (entry.taskId ? 'משימה שנמחקה' : '—'),
+                    totalDuration: 0
+                };
+            }
+            summary[key].totalDuration += entry.duration;
+        });
+
+        Object.values(summary).forEach(item => {
+            const itemKey = `${item.projectId}-${item.taskId || 'null'}`;
+            if (hiddenTaskKeys.includes(itemKey)) return;
+
+            const summaryRow = document.createElement('tr');
+            summaryRow.className = 'summary-row cursor-pointer hover:bg-gray-100';
+            summaryRow.dataset.key = itemKey;
+            summaryRow.innerHTML = `
+                <td class="px-6 py-4 whitespace-nowrap">${item.projectName}</td>
+                <td class="px-6 py-4 whitespace-nowrap">${item.taskName}</td>
+                <td class="px-6 py-4 whitespace-nowrap font-mono text-sm">${formatDuration(item.totalDuration)}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium flex items-center">
+                    <svg class="accordion-arrow w-4 h-4 text-gray-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    <button class="hide-task-btn text-gray-500 hover:text-gray-700" data-key="${itemKey}">הסתר</button>
+                    <button class="delete-task-btn text-red-500 hover:text-red-700 ml-4" data-key="${itemKey}">מחק</button>
+                </td>
+            `;
+            
+            const detailRow = document.createElement('tr');
+            detailRow.className = 'detail-row';
+            detailRow.innerHTML = `<td colspan="4" class="p-0"><div class="detail-content p-4 bg-gray-50 border-b border-gray-300"></div></td>`;
+
+            summaryTableBody.appendChild(summaryRow);
+            summaryTableBody.appendChild(detailRow);
+        });
+    };
+    
+    const renderAccordionDetails = (key, container) => {
+        const [projectId, taskIdStr] = key.split('-');
+        const taskId = taskIdStr === 'null' ? null : Number(taskIdStr);
+
+        const relevantEntries = entries.filter(entry =>
+            entry.projectId === Number(projectId) && (entry.taskId || null) === taskId
+        );
+
+        if (relevantEntries.length === 0) {
+            container.innerHTML = '<p>אין רישומים להצגה.</p>';
+            return;
+        }
+
+        let tableHtml = `
+            <table class="min-w-full text-sm">
+                <thead class="bg-gray-200">
+                    <tr>
+                        <th class="p-2 text-right font-semibold">זמן התחלה</th>
+                        <th class="p-2 text-right font-semibold">זמן סיום</th>
+                        <th class="p-2 text-right font-semibold">משך</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${[...relevantEntries].reverse().map(entry => `
+                        <tr class="border-b border-gray-200 last:border-b-0">
+                            <td class="p-2">${formatDateTime(entry.startTime)}</td>
+                            <td class="p-2">${formatDateTime(entry.endTime)}</td>
+                            <td class="p-2 font-mono">${formatDuration(entry.duration)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+        container.innerHTML = tableHtml;
+    };
+
+    summaryTableBody.addEventListener('click', e => {
+        const target = e.target;
+        const summaryRow = target.closest('.summary-row');
+        
+        if (target.classList.contains('hide-task-btn')) {
+            e.stopPropagation();
+            const key = target.dataset.key;
+            if (!hiddenTaskKeys.includes(key)) {
+                hiddenTaskKeys.push(key);
+                renderReportsPage();
+            }
+        } else if (target.classList.contains('delete-task-btn')) {
+            e.stopPropagation();
+            const key = target.dataset.key;
+            const [projectId, taskIdStr] = key.split('-');
+            const taskId = taskIdStr === 'null' ? null : Number(taskIdStr);
+            const project = projects.find(p => p.id === Number(projectId));
+            const task = taskId ? project?.tasks.find(t => t.id === taskId) : null;
+            const taskName = task ? `המשימה "${task.name}"` : `כל הרישומים ללא משימה`;
+            const projectName = project ? `מפרויקט "${project.name}"` : '';
+
+            openConfirmModal(`האם למחוק לצמיתות את כל הרישומים עבור ${taskName} ${projectName}?`, () => {
+                entries = entries.filter(entry => !(entry.projectId === Number(projectId) && (entry.taskId || null) === taskId));
+                saveState();
+                renderReportsPage();
+            });
+        } else if (summaryRow) {
+            const detailRow = summaryRow.nextElementSibling;
+            const wasActive = summaryRow.classList.contains('active');
+
+            document.querySelectorAll('.summary-row.active').forEach(row => {
+                if (row !== summaryRow) {
+                    row.classList.remove('active');
+                }
+            });
+
+            summaryRow.classList.toggle('active');
+            
+            if (!wasActive) {
+                const key = summaryRow.dataset.key;
+                renderAccordionDetails(key, detailRow.querySelector('.detail-content'));
+            }
+        }
+    });
+
+    showAllBtn.addEventListener('click', () => {
+        hiddenTaskKeys = [];
+        renderReportsPage();
+    });
+
+    exportCsvBtn.addEventListener('click', () => {
+        if (entries.length === 0) {
+            alert('אין נתונים לייצוא.');
+            return;
+        }
+        let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+        csvContent += "פרויקט,משימה,זמן התחלה,זמן סיום,משך (HH:MM:SS)\r\n";
+
+        entries.forEach(entry => {
+            const project = projects.find(p => p.id === entry.projectId);
+            const task = entry.taskId ? project?.tasks.find(t => t.id === entry.taskId) : null;
+            const row = [
+                `"${project?.name || 'לא ידוע'}"`,
+                `"${task?.name || (entry.taskId ? 'משימה שנמחקה' : '—')}"`,
+                `"${formatDateTime(entry.startTime)}"`,
+                `"${formatDateTime(entry.endTime)}"`,
+                `"${formatDuration(entry.duration)}"`
+            ].join(',');
+            csvContent += row + "\r\n";
+        });
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "time_log.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    });
+
+    // --- INITIALIZATION ---
+    switchView('timer');
+});
+</script>
+
+</body>
+</html>
